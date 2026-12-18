@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Word Cloud Trực Tiếp — Màn Hình Trình Chiếu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #059669;
+      --warning: #d97706;
+      --canvas-bg: #ffffff;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+
+    body.theme-dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-muted: #1e293b;
+      --border: #1f2937;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --canvas-bg: #0f172a;
+      --shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      z-index: 10;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+
+    .status-pill.is-live .status-dot { background: var(--success); box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2); }
+    .status-pill.is-live { color: var(--success); border-color: rgba(5, 150, 105, 0.3); }
+    .status-pill.is-paused .status-dot { background: var(--warning); }
+    .status-pill.is-paused { color: var(--warning); border-color: rgba(217, 119, 6, 0.3); }
+    .status-pill.is-error .status-dot { background: var(--danger); }
+    .status-pill.is-error { color: var(--danger); border-color: rgba(220, 38, 38, 0.3); }
+    .status-pill.is-demo .status-dot { background: #7c3aed; }
+    .status-pill.is-demo { color: #7c3aed; border-color: rgba(124, 58, 237, 0.3); }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .room-switcher {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px 4px 3px 10px;
+      gap: 6px;
+    }
+
+    .room-switcher label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .room-switcher input {
+      width: 120px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-muted);
+      border-color: #cbd5e1;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: rgba(220, 38, 38, 0.35);
+      background: transparent;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(220, 38, 38, 0.08);
+      border-color: var(--danger);
+    }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-danger-solid:hover:not(:disabled) {
+      background: var(--danger-hover);
+      border-color: var(--danger-hover);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 16px;
+      padding: 16px 20px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .workspace.sidebar-hidden {
+      grid-template-columns: 1fr;
+    }
+
+    .workspace.sidebar-hidden .sidebar {
+      display: none;
+    }
+
+    /* Stage / Canvas Area */
+    .stage-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--canvas-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 360px;
+    }
+
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      border-bottom: 1px solid var(--border);
+      background: #fef3c7;
+      color: #92400e;
+      z-index: 4;
+    }
+
+    .banner.is-visible {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .banner.is-error {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    #wordcloudCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      pointer-events: none;
+    }
+
+    .empty-state.is-hidden {
+      display: none;
+    }
+
+    .empty-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      margin-bottom: 16px;
+    }
+
+    .empty-title {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .empty-desc {
+      margin: 0;
+      max-width: 440px;
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+
+    .stage-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .stat-chips {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .stat-item strong {
+      color: var(--text);
+      font-weight: 800;
+      font-size: 15px;
+      margin-right: 4px;
+    }
+
+    /* Right Sidebar */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .card-subtitle {
+      margin: 0 0 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .room-badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+    }
+
+    .room-badge-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .room-badge-value {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--primary);
+      word-break: break-all;
+    }
+
+    .qr-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      min-height: 212px;
+    }
+
+    .qr-box img,
+    .qr-box canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .submit-url-box {
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      word-break: break-all;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    .qr-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .qr-actions .btn-full {
+      grid-column: 1 / -1;
+    }
+
+    /* Top words mini list */
+    .top-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .top-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--surface-muted);
+      font-size: 13px;
+    }
+
+    .top-word-text {
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .top-word-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      background: rgba(37, 99, 235, 0.12);
+      padding: 2px 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    /* Slide-over Moderation Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      z-index: 40;
+    }
+
+    .drawer-backdrop.is-open {
+      display: block;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(420px, 94vw);
+      height: 100vh;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      box-shadow: -8px 0 30px rgba(0, 0, 0, 0.18);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.2s ease;
+      z-index: 50;
+    }
+
+    .drawer.is-open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drawer-header h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .drawer-tools {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+    }
+
+    .drawer-tools input {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 20px;
+    }
+
+    .mod-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mod-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-muted);
+    }
+
+    .mod-item-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mod-item-word {
+      font-size: 14px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(440px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-card h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .modal-card p {
+      margin: 0 0 18px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .qr-modal-card {
+      width: min(460px, 100%);
+      text-align: center;
+    }
+
+    .qr-modal-box {
+      display: inline-flex;
+      padding: 18px;
+      background: #ffffff;
+      border-radius: 14px;
+      border: 1px solid #e2e8f0;
+      margin: 12px 0 16px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 960px) {
+      .app-shell {
+        height: auto;
+        overflow: visible;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+        overflow: visible;
+      }
+      .stage-card {
+        min-height: 460px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">WC</div>
+        <h1 class="brand-title">Word Cloud Trực Tiếp</h1>
+        <span id="statusPill" class="status-pill" role="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="statusText">Đang khởi tạo...</span>
+        </span>
+      </div>
+
+      <div class="controls-group">
+        <form id="roomSwitchForm" class="room-switcher" autocomplete="off">
+          <label for="roomInput">Phòng:</label>
+          <input id="roomInput" type="text" maxlength="40" placeholder="default" aria-label="Mã phòng">
+          <button type="submit" class="btn btn-sm btn-primary">Chuyển</button>
+        </form>
+
+        <button id="toggleSidebarBtn" type="button" class="btn" title="Ẩn hoặc hiện bảng QR">Ẩn QR</button>
+        <button id="pauseBtn" type="button" class="btn">Tạm dừng</button>
+        <button id="moderationBtn" type="button" class="btn">Kiểm duyệt</button>
+        <button id="downloadPngBtn" type="button" class="btn">Tải PNG</button>
+        <button id="themeToggleBtn" type="button" class="btn">Nền tối</button>
+        <button id="resetRoomBtn" type="button" class="btn btn-danger">Đặt lại phòng</button>
+      </div>
+    </header>
+
+    <main id="workspace" class="workspace">
+      <section class="stage-card" aria-label="Khung hiển thị Word Cloud">
+        <div id="alertBanner" class="banner" role="alert">
+          <span id="alertBannerText"></span>
+          <div class="banner-actions">
+            <button id="demoModeBtn" type="button" class="btn btn-sm btn-primary" style="display: none;">Xem thử dữ liệu mẫu</button>
+            <button id="addDemoWordBtn" type="button" class="btn btn-sm" style="display: none;">+ Thêm từ mẫu</button>
+          </div>
+        </div>
+
+        <div id="canvasWrap" class="canvas-wrap">
+          <canvas id="wordcloudCanvas"></canvas>
+          <div id="emptyState" class="empty-state">
+            <div class="empty-icon" aria-hidden="true">☁️</div>
+            <h2 class="empty-title">Chưa có từ khóa nào</h2>
+            <p class="empty-desc">
+              Mời người tham gia quét mã QR hoặc mở liên kết bên phải để gửi từ khóa.
+              Đám mây từ sẽ tự động cập nhật theo thời gian thực.
+            </p>
+          </div>
+        </div>
+
+        <footer class="stage-footer">
+          <div class="stat-chips">
+            <span class="stat-item"><strong id="totalSubmissions">0</strong>lượt gửi</span>
+            <span class="stat-item"><strong id="uniqueWords">0</strong>từ duy nhất</span>
+          </div>
+          <span id="lastUpdatedText">Sẵn sàng nhận dữ liệu</span>
+        </footer>
+      </section>
+
+      <aside class="sidebar" aria-label="Thông tin tham gia và mã QR">
+        <div class="card">
+          <h2 class="card-title">Tham gia gửi từ khóa</h2>
+          <p class="card-subtitle">Quét mã QR bằng điện thoại để gửi ý kiến vào phòng hiện tại.</p>
+
+          <div class="room-badge-row">
+            <span class="room-badge-label">Mã phòng đang mở</span>
+            <span id="activeRoomLabel" class="room-badge-value">default</span>
+          </div>
+
+          <div id="qrContainer" class="qr-box" aria-label="Mã QR dẫn tới trang gửi từ khóa"></div>
+
+          <div id="submitUrlDisplay" class="submit-url-box"></div>
+
+          <div class="qr-actions">
+            <button id="copyLinkBtn" type="button" class="btn btn-primary">Sao chép link</button>
+            <button id="enlargeQrBtn" type="button" class="btn">Phóng to QR</button>
+            <a id="openSubmitLink" class="btn btn-full" target="_blank" rel="noopener noreferrer">Mở trang gửi ↗</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Từ khóa nổi bật</h2>
+          <p class="card-subtitle">Top 5 từ khóa xuất hiện nhiều nhất.</p>
+          <ul id="topWordsList" class="top-list">
+            <li class="top-list-item">
+              <span class="top-word-text" style="color: var(--text-muted); font-weight: 400;">Chưa có dữ liệu</span>
+            </li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Moderation & Export Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+  <aside id="moderationDrawer" class="drawer" aria-label="Kiểm duyệt và xuất dữ liệu">
+    <div class="drawer-header">
+      <h2>Kiểm duyệt &amp; Danh sách từ</h2>
+      <button id="closeDrawerBtn" type="button" class="btn btn-sm">Đóng</button>
+    </div>
+    <div class="drawer-tools">
+      <input id="modSearchInput" type="search" placeholder="Tìm kiếm từ khóa..." aria-label="Tìm kiếm từ khóa">
+      <button id="exportCsvBtn" type="button" class="btn btn-sm">Xuất CSV</button>
+    </div>
+    <div class="drawer-body">
+      <ul id="moderationList" class="mod-list"></ul>
+    </div>
+  </aside>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="resetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="modal-card">
+      <h3 id="resetModalTitle">Xác nhận đặt lại phòng?</h3>
+      <p>
+        Toàn bộ từ khóa trong phòng <strong id="resetRoomName"></strong> sẽ bị xóa vĩnh viễn khỏi Firebase Realtime Database.
+        Hành động này không thể hoàn tác.
+      </p>
+      <div class="modal-actions">
+        <button id="cancelResetBtn" type="button" class="btn">Hủy</button>
+        <button id="confirmResetBtn" type="button" class="btn btn-danger-solid">Xóa toàn bộ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Enlarged QR Modal -->
+  <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-card qr-modal-card">
+      <h3 id="qrModalTitle">Quét mã QR để tham gia</h3>
+      <p>Phòng: <strong id="qrModalRoomName"></strong></p>
+      <div id="qrModalContainer" class="qr-modal-box"></div>
+      <div id="qrModalUrl" class="submit-url-box"></div>
+      <div class="modal-actions" style="justify-content: center;">
+        <button id="closeQrModalBtn" type="button" class="btn btn-primary">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- CDN Dependencies -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/wordcloud2.js/1.2.2/wordcloud2.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- App Config & Shared Helpers -->
+  <script src="firebase-config.js"></script>
+  <script src="shared.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var Shared = window.WordCloudShared;
+      var currentRoom = Shared.getRoomFromQuery();
+      var submitUrl = Shared.buildSubmitUrl(currentRoom);
+
+      // DOM References
+      var els = {
+        statusPill: document.getElementById('statusPill'),
+        statusText: document.getElementById('statusText'),
+        roomSwitchForm: document.getElementById('roomSwitchForm'),
+        roomInput: document.getElementById('roomInput'),
+        activeRoomLabel: document.getElementById('activeRoomLabel'),
+        toggleSidebarBtn: document.getElementById('toggleSidebarBtn'),
+        workspace: document.getElementById('workspace'),
+        pauseBtn: document.getElementById('pauseBtn'),
+        moderationBtn: document.getElementById('moderationBtn'),
+        downloadPngBtn: document.getElementById('downloadPngBtn'),
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        resetRoomBtn: document.getElementById('resetRoomBtn'),
+        alertBanner: document.getElementById('alertBanner'),
+        alertBannerText: document.getElementById('alertBannerText'),
+        demoModeBtn: document.getElementById('demoModeBtn'),
+        addDemoWordBtn: document.getElementById('addDemoWordBtn'),
+        canvasWrap: document.getElementById('canvasWrap'),
+        canvas: document.getElementById('wordcloudCanvas'),
+        emptyState: document.getElementById('emptyState'),
+        totalSubmissions: document.getElementById('totalSubmissions'),
+        uniqueWords: document.getElementById('uniqueWords'),
+        lastUpdatedText: document.getElementById('lastUpdatedText'),
+        qrContainer: document.getElementById('qrContainer'),
+        submitUrlDisplay: document.getElementById('submitUrlDisplay'),
+        copyLinkBtn: document.getElementById('copyLinkBtn'),
+        enlargeQrBtn: document.getElementById('enlargeQrBtn'),
+        openSubmitLink: document.getElementById('openSubmitLink'),
+        topWordsList: document.getElementById('topWordsList'),
+        drawerBackdrop: document.getElementById('drawerBackdrop'),
+        moderationDrawer: document.getElementById('moderationDrawer'),
+        closeDrawerBtn: document.getElementById('closeDrawerBtn'),
+        modSearchInput: document.getElementById('modSearchInput'),
+        exportCsvBtn: document.getElementById('exportCsvBtn'),
+        moderationList: document.getElementById('moderationList'),
+        resetModal: document.getElementById('resetModal'),
+        resetRoomName: document.getElementById('resetRoomName'),
+        cancelResetBtn: document.getElementById('cancelResetBtn'),
+        confirmResetBtn: document.getElementById('confirmResetBtn'),
+        qrModal: document.getElementById('qrModal'),
+        qrModalRoomName: document.getElementById('qrModalRoomName'),
+        qrModalContainer: document.getElementById('qrModalContainer'),
+        qrModalUrl: document.getElementById('qrModalUrl'),
+        closeQrModalBtn: document.getElementById('closeQrModalBtn'),
+        toast: document.getElementById('toast')
+      };
+
+      // App State
+      var db = null;
+      var roomRef = null;
+      var isPaused = false;
+      var isDemoMode = false;
+      var isDarkTheme = false;
+      var pendingRawMap = null;
+      var currentRawMap = {}; // { firebaseKey: entryValue }
+      var aggregatedWords = []; // [{ key, display, count, entryKeys }]
+      var totalCount = 0;
+      var renderTimer = null;
+      var toastTimer = null;
+
+      // High-contrast projector palettes
+      var LIGHT_PALETTE = [
+        '#1d4ed8', '#0f766e', '#b45309', '#be123c', '#6d28d9',
+        '#0369a1', '#15803d', '#c2410c', '#4338ca', '#1e293b'
+      ];
+      var DARK_PALETTE = [
+        '#60a5fa', '#34d399', '#fbbf24', '#fb7185', '#c084fc',
+        '#38bdf8', '#4ade80', '#fb923c', '#818cf8', '#f8fafc'
+      ];
+
+      var DEMO_SAMPLES = [
+        'Sáng tạo', 'Hữu ích', 'Thực tế', 'Rõ ràng', 'Thú vị',
+        'Truyền cảm hứng', 'Hợp tác', 'Tương tác tốt', 'Dễ hiểu',
+        'Cần thêm ví dụ', 'Tốc độ vừa phải', 'Năng lượng tích cực',
+        'Ứng dụng ngay', 'Trực quan', 'Chuyên nghiệp'
+      ];
+
+      function showToast(message) {
+        els.toast.textContent = message;
+        els.toast.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          els.toast.classList.remove('is-visible');
+        }, 2600);
+      }
+
+      function setStatus(type, label) {
+        els.statusPill.className = 'status-pill';
+        if (type) els.statusPill.classList.add('is-' + type);
+        els.statusText.textContent = label;
+      }
+
+      function showBanner(message, isError, showDemoButton) {
+        els.alertBannerText.textContent = message;
+        els.alertBanner.classList.toggle('is-error', Boolean(isError));
+        els.alertBanner.classList.add('is-visible');
+        els.demoModeBtn.style.display = showDemoButton ? 'inline-flex' : 'none';
+        els.addDemoWordBtn.style.display = isDemoMode ? 'inline-flex' : 'none';
+      }
+
+      function hideBanner() {
+        els.alertBanner.classList.remove('is-visible');
+      }
+
+      function renderQr(container, url, size) {
+        container.textContent = '';
+        if (typeof window.QRCode !== 'function') {
+          var fallback = document.createElement('span');
+          fallback.textContent = 'Không thể tải thư viện QRCode.';
+          fallback.style.fontSize = '12px';
+          fallback.style.color = '#64748b';
+          container.appendChild(fallback);
+          return;
+        }
+        try {
+          new window.QRCode(container, {
+            text: url,
+            width: size,
+            height: size,
+            colorDark: '#0f172a',
+            colorLight: '#ffffff',
+            correctLevel: window.QRCode.CorrectLevel.M
+          });
+        } catch (err) {
+          var msg = document.createElement('span');
+          msg.textContent = 'Lỗi tạo mã QR';
+          container.appendChild(msg);
+        }
+      }
+
+      function initRoomUi() {
+        els.roomInput.value = currentRoom;
+        els.activeRoomLabel.textContent = currentRoom;
+        els.resetRoomName.textContent = currentRoom;
+        els.qrModalRoomName.textContent = currentRoom;
+        els.submitUrlDisplay.textContent = submitUrl;
+        els.qrModalUrl.textContent = submitUrl;
+        els.openSubmitLink.href = submitUrl;
+        document.title = 'Word Cloud — Phòng: ' + currentRoom;
+        renderQr(els.qrContainer, submitUrl, 184);
+      }
+
+      /**
+       * Gom nhóm dữ liệu từ Firebase snapshot:
+       * - Chuẩn hóa chữ thường để cộng dồn tần suất
+       * - Giữ cách viết hoa/thường xuất hiện nhiều nhất làm nhãn hiển thị
+       */
+      function aggregateEntries(rawMap) {
+        var groups = Object.create(null);
+        var countAll = 0;
+
+        if (rawMap && typeof rawMap === 'object') {
+          var keys = Object.keys(rawMap);
+          for (var i = 0; i < keys.length; i++) {
+            var entryKey = keys[i];
+            var text = Shared.extractEntryText(rawMap[entryKey]);
+            if (!text) continue;
+            var norm = Shared.normalizeKey(text);
+            if (!norm) continue;
+
+            countAll++;
+            if (!groups[norm]) {
+              groups[norm] = {
+                key: norm,
+                count: 0,
+                variants: Object.create(null),
+                entryKeys: []
+              };
+            }
+            groups[norm].count++;
+            groups[norm].entryKeys.push(entryKey);
+            groups[norm].variants[text] = (groups[norm].variants[text] || 0) + 1;
+          }
+        }
+
+        var list = [];
+        var normKeys = Object.keys(groups);
+        for (var j = 0; j < normKeys.length; j++) {
+          var g = groups[normKeys[j]];
+          var bestDisplay = g.key;
+          var bestVariantCount = -1;
+          var variantNames = Object.keys(g.variants);
+          for (var k = 0; k < variantNames.length; k++) {
+            var vName = variantNames[k];
+            var vCount = g.variants[vName];
+            if (vCount > bestVariantCount) {
+              bestVariantCount = vCount;
+              bestDisplay = vName;
+            }
+          }
+          list.push({
+            key: g.key,
+            display: bestDisplay,
+            count: g.count,
+            entryKeys: g.entryKeys
+          });
+        }
+
+        list.sort(function (a, b) {
+          if (b.count !== a.count) return b.count - a.count;
+          return a.display.localeCompare(b.display, 'vi');
+        });
+
+        return { total: countAll, words: list };
+      }
+
+      function renderTopWords() {
+        els.topWordsList.textContent = '';
+        if (aggregatedWords.length === 0) {
+          var emptyLi = document.createElement('li');
+          emptyLi.className = 'top-list-item';
+          var span = document.createElement('span');
+          span.className = 'top-word-text';
+          span.style.color = 'var(--text-muted)';
+          span.style.fontWeight = '400';
+          span.textContent = 'Chưa có dữ liệu';
+          emptyLi.appendChild(span);
+          els.topWordsList.appendChild(emptyLi);
+          return;
+        }
+
+        var top = aggregatedWords.slice(0, 5);
+        for (var i = 0; i < top.length; i++) {
+          var item = top[i];
+          var li = document.createElement('li');
+          li.className = 'top-list-item';
+
+          var wordSpan = document.createElement('span');
+          wordSpan.className = 'top-word-text';
+          wordSpan.textContent = item.display;
+
+          var countSpan = document.createElement('span');
+          countSpan.className = 'top-word-count';
+          countSpan.textContent = String(item.count);
+
+          li.appendChild(wordSpan);
+          li.appendChild(countSpan);
+          els.topWordsList.appendChild(li);
+        }
+      }
+
+      function renderModerationList() {
+        var query = Shared.normalizeKey(els.modSearchInput.value || '');
+        els.moderationList.textContent = '';
+
+        var filtered = aggregatedWords.filter(function (w) {
+          if (!query) return true;
+          return w.key.indexOf(query) !== -1;
+        });
+
+        if (filtered.length === 0) {
+          var empty = document.createElement('li');
+          empty.style.color = 'var(--text-muted)';
+          empty.style.fontSize = '13px';
+          empty.style.textAlign = 'center';
+          empty.style.padding = '24px 0';
+          empty.textContent = aggregatedWords.length === 0
+            ? 'Chưa có từ khóa nào trong phòng này.'
+            : 'Không tìm thấy từ khóa phù hợp.';
+          els.moderationList.appendChild(empty);
+          return;
+        }
+
+        for (var i = 0; i < filtered.length; i++) {
+          (function (wordItem) {
+            var li = document.createElement('li');
+            li.className = 'mod-item';
+
+            var info = document.createElement('div');
+            info.className = 'mod-item-info';
+
+            var badge = document.createElement('span');
+            badge.className = 'top-word-count';
+            badge.textContent = String(wordItem.count);
+
+            var label = document.createElement('span');
+            label.className = 'mod-item-word';
+            label.textContent = wordItem.display;
+
+            info.appendChild(badge);
+            info.appendChild(label);
+
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-sm btn-danger';
+            delBtn.textContent = 'Xóa';
+            delBtn.addEventListener('click', function () {
+              deleteWordGroup(wordItem);
+            });
+
+            li.appendChild(info);
+            li.appendChild(delBtn);
+            els.moderationList.appendChild(li);
+          })(filtered[i]);
+        }
+      }
+
+      function deleteWordGroup(wordItem) {
+        if (isDemoMode) {
+          for (var i = 0; i < wordItem.entryKeys.length; i++) {
+            delete currentRawMap[wordItem.entryKeys[i]];
+          }
+          applyRawData(currentRawMap);
+          showToast('Đã xóa "' + wordItem.display + '"');
+          return;
+        }
+
+        if (!roomRef) {
+          showToast('Chưa kết nối Firebase.');
+          return;
+        }
+
+        var updates = {};
+        for (var j = 0; j < wordItem.entryKeys.length; j++) {
+          updates[wordItem.entryKeys[j]] = null;
+        }
+
+        roomRef.update(updates)
+          .then(function () {
+            showToast('Đã xóa "' + wordItem.display + '"');
+          })
+          .catch(function (err) {
+            showToast('Không thể xóa: ' + (err && err.message ? err.message : 'Lỗi không xác định'));
+          });
+      }
+
+      function clearCanvas() {
+        var rect = els.canvasWrap.getBoundingClientRect();
+        var dpr = Math.min(window.devicePixelRatio || 1, 3);
+        var w = Math.max(1, Math.floor(rect.width * dpr));
+        var h = Math.max(1, Math.floor(rect.height * dpr));
+        els.canvas.width = w;
+        els.canvas.height = h;
+        var ctx = els.canvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = isDarkTheme ? '#0f172a' : '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+        }
+      }
+
+      function drawWordCloud() {
+        if (typeof window.WordCloud !== 'function' || !window.WordCloud.isSupported) {
+          showBanner('Trình duyệt không hỗ trợ hoặc không tải được thư viện wordcloud2.js.', true, false);
+          return;
+        }
+
+        try {
+          if (typeof window.WordCloud.stop === 'function') {
+            window.WordCloud.stop();
+          }
+        } catch (_) {}
+
+        clearCanvas();
+
+        if (aggregatedWords.length === 0) {
+          els.emptyState.classList.remove('is-hidden');
+          return;
+        }
+
+        els.emptyState.classList.add('is-hidden');
+
+        var rect = els.canvasWrap.getBoundingClientRect();
+        if (rect.width < 40 || rect.height < 40) return;
+
+        var dpr = Math.min(window.devicePixelRatio || 1, 3);
+        var baseDim = Math.min(rect.width, rect.height);
+        var wordCount = aggregatedWords.length;
+
+        // Giới hạn tối đa 120 từ phổ biến nhất để giữ bố cục sắc nét trên máy chiếu
+        var displayWords = aggregatedWords.slice(0, 120);
+        var maxWeight = displayWords[0].count;
+        var minWeight = displayWords[displayWords.length - 1].count;
+
+        // Điều chỉnh cỡ chữ động theo kích thước khung và số lượng từ
+        var densityScale = wordCount > 50 ? 0.78 : wordCount > 25 ? 0.88 : 1;
+        var minFontCss = Math.max(14, Math.round(baseDim * 0.032));
+        var maxFontCss = Math.max(minFontCss + 16, Math.round(baseDim * 0.145 * densityScale));
+        if (wordCount <= 4) {
+          maxFontCss = Math.round(baseDim * 0.17);
+        }
+
+        var list = displayWords.map(function (item) {
+          return [item.display, item.count];
+        });
+
+        var palette = isDarkTheme ? DARK_PALETTE : LIGHT_PALETTE;
+        var bgColor = isDarkTheme ? '#0f172a' : '#ffffff';
+        var colorIdx = 0;
+
+        try {
+          window.WordCloud(els.canvas, {
+            list: list,
+            fontFamily: '"Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+            fontWeight: function (word, weight) {
+              if (maxWeight === minWeight) return '700';
+              var ratio = (weight - minWeight) / (maxWeight - minWeight);
+              return ratio > 0.55 ? '800' : ratio > 0.2 ? '700' : '600';
+            },
+            weightFactor: function (weight) {
+              var t = maxWeight === minWeight ? 0.6 : (weight - minWeight) / (maxWeight - minWeight);
+              var fontCss = minFontCss + Math.pow(t, 0.72) * (maxFontCss - minFontCss);
+              return Math.round(fontCss * dpr);
+            },
+            gridSize: Math.max(8, Math.round(11 * dpr)),
+            minSize: Math.round(12 * dpr),
+            color: function () {
+              var c = palette[colorIdx % palette.length];
+              colorIdx++;
+              return c;
+            },
+            backgroundColor: bgColor,
+            rotateRatio: 0.18,
+            rotationSteps: 2,
+            minRotation: -Math.PI / 2,
+            maxRotation: Math.PI / 2,
+            shuffle: true,
+            drawOutOfBound: false,
+            shrinkToFit: true,
+            wait: 0
+          });
+        } catch (err) {
+          showBanner('Lỗi vẽ Word Cloud: ' + (err && err.message ? err.message : String(err)), true, false);
+        }
+      }
+
+      function scheduleDraw(delayMs) {
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(drawWordCloud, typeof delayMs === 'number' ? delayMs : 220);
+      }
+
+      function applyRawData(rawMap) {
+        currentRawMap = rawMap || {};
+        var result = aggregateEntries(currentRawMap);
+        totalCount = result.total;
+        aggregatedWords = result.words;
+
+        els.totalSubmissions.textContent = String(totalCount);
+        els.uniqueWords.textContent = String(aggregatedWords.length);
+
+        var now = new Date();
+        els.lastUpdatedText.textContent = 'Cập nhật lúc ' + now.toLocaleTimeString('vi-VN');
+
+        renderTopWords();
+        renderModerationList();
+        scheduleDraw(200);
+      }
+
+      function startDemoMode() {
+        isDemoMode = true;
+        setStatus('demo', 'Chế độ thử nghiệm');
+        showBanner('Đang chạy dữ liệu mẫu cục bộ (chưa kết nối Firebase). Bạn có thể bấm "+ Thêm từ mẫu" để xem thử.', false, false);
+
+        var mockData = {};
+        var seedWeights = [9, 8, 7, 6, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1];
+        var idCounter = 1;
+        for (var i = 0; i < DEMO_SAMPLES.length; i++) {
+          var repeat = seedWeights[i] || 1;
+          for (var r = 0; r < repeat; r++) {
+            mockData['demo_' + (idCounter++)] = {
+              text: DEMO_SAMPLES[i],
+              createdAt: Date.now() - idCounter * 1000
+            };
+          }
+        }
+        applyRawData(mockData);
+      }
+
+      function addRandomDemoWord() {
+        var word = DEMO_SAMPLES[Math.floor(Math.random() * DEMO_SAMPLES.length)];
+        var key = 'demo_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+        currentRawMap[key] = { text: word, createdAt: Date.now() };
+        applyRawData(currentRawMap);
+        showToast('Đã thêm từ mẫu: ' + word);
+      }
+
+      function connectFirebase() {
+        var init = Shared.initFirebaseDatabase();
+        if (!init.ok) {
+          setStatus('error', init.isPlaceholder ? 'Chưa cấu hình' : 'Lỗi kết nối');
+          showBanner(init.error, !init.isPlaceholder, init.isPlaceholder);
+          clearCanvas();
+          return;
+        }
+
+        db = init.db;
+        setStatus('', 'Đang kết nối...');
+
+        try {
+          // Theo dõi trạng thái kết nối thực tế với Firebase
+          db.ref('.info/connected').on('value', function (snap) {
+            if (isPaused) return;
+            if (snap.val() === true) {
+              setStatus('live', 'Trực tuyến');
+            } else {
+              setStatus('', 'Đang kết nối lại...');
+            }
+          });
+
+          roomRef = db.ref('rooms/' + currentRoom);
+          roomRef.on(
+            'value',
+            function (snapshot) {
+              hideBanner();
+              var val = snapshot.val() || {};
+              if (isPaused) {
+                pendingRawMap = val;
+                els.lastUpdatedText.textContent = 'Đang tạm dừng (có dữ liệu mới chờ hiển thị)';
+                return;
+              }
+              applyRawData(val);
+            },
+            function (error) {
+              setStatus('error', 'Lỗi quyền truy cập');
+              showBanner(
+                'Không thể đọc dữ liệu phòng "' + currentRoom + '": ' + (error && error.message ? error.message : String(error)),
+                true,
+                false
+              );
+            }
+          );
+        } catch (err) {
+          setStatus('error', 'Lỗi kết nối');
+          showBanner('Lỗi lắng nghe dữ liệu: ' + (err && err.message ? err.message : String(err)), true, false);
+        }
+      }
+
+      // Event Handlers
+      els.roomSwitchForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nextRoom = Shared.sanitizeRoomId(els.roomInput.value);
+        var nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('room', nextRoom);
+        window.location.href = nextUrl.toString();
+      });
+
+      els.toggleSidebarBtn.addEventListener('click', function () {
+        var hidden = els.workspace.classList.toggle('sidebar-hidden');
+        els.toggleSidebarBtn.textContent = hidden ? 'Hiện QR' : 'Ẩn QR';
+        scheduleDraw(150);
+      });
+
+      els.pauseBtn.addEventListener('click', function () {
+        isPaused = !isPaused;
+        els.pauseBtn.textContent = isPaused ? 'Tiếp tục' : 'Tạm dừng';
+        if (isPaused) {
+          setStatus('paused', 'Đang tạm dừng');
+          showToast('Đã tạm dừng cập nhật màn hình');
+        } else {
+          setStatus(isDemoMode ? 'demo' : 'live', isDemoMode ? 'Chế độ thử nghiệm' : 'Trực tuyến');
+          if (pendingRawMap !== null) {
+            var toApply = pendingRawMap;
+            pendingRawMap = null;
+            applyRawData(toApply);
+          }
+          showToast('Đã tiếp tục cập nhật trực tiếp');
+        }
+      });
+
+      els.themeToggleBtn.addEventListener('click', function () {
+        isDarkTheme = !isDarkTheme;
+        document.body.classList.toggle('theme-dark', isDarkTheme);
+        els.themeToggleBtn.textContent = isDarkTheme ? 'Nền sáng' : 'Nền tối';
+        scheduleDraw(60);
+      });
+
+      els.downloadPngBtn.addEventListener('click', function () {
+        if (aggregatedWords.length === 0) {
+          showToast('Chưa có từ khóa để tải ảnh.');
+          return;
+        }
+        try {
+          var link = document.createElement('a');
+          var stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+          link.download = 'wordcloud-' + currentRoom + '-' + stamp + '.png';
+          link.href = els.canvas.toDataURL('image/png');
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast('Đã tải ảnh PNG');
+        } catch (err) {
+          showToast('Không thể xuất ảnh PNG.');
+        }
+      });
+
+      els.copyLinkBtn.addEventListener('click', function () {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(submitUrl).then(function () {
+            showToast('Đã sao chép liên kết gửi từ!');
+          }).catch(function () {
+            showToast('Không thể sao chép tự động, vui lòng chép thủ công.');
+          });
+        } else {
+          showToast('Trình duyệt không hỗ trợ sao chép tự động.');
+        }
+      });
+
+      // QR Modal
+      els.enlargeQrBtn.addEventListener('click', function () {
+        renderQr(els.qrModalContainer, submitUrl, 280);
+        els.qrModal.classList.add('is-open');
+      });
+
+      els.closeQrModalBtn.addEventListener('click', function () {
+        els.qrModal.classList.remove('is-open');
+      });
+
+      els.qrModal.addEventListener('click', function (e) {
+        if (e.target === els.qrModal) els.qrModal.classList.remove('is-open');
+      });
+
+      // Moderation Drawer
+      function openDrawer() {
+        els.drawerBackdrop.classList.add('is-open');
+        els.moderationDrawer.classList.add('is-open');
+        renderModerationList();
+      }
+
+      function closeDrawer() {
+        els.drawerBackdrop.classList.remove('is-open');
+        els.moderationDrawer.classList.remove('is-open');
+      }
+
+      els.moderationBtn.addEventListener('click', openDrawer);
+      els.closeDrawerBtn.addEventListener('click', closeDrawer);
+      els.drawerBackdrop.addEventListener('click', closeDrawer);
+      els.modSearchInput.addEventListener('input', renderModerationList);
+
+      els.exportCsvBtn.addEventListener('click', function () {
+        if (aggregatedWords.length === 0) {
+          showToast('Chưa có dữ liệu để xuất CSV.');
+          return;
+        }
+        var lines = ['\uFEFF"TuKhoa","SoLuot"'];
+        for (var i = 0; i < aggregatedWords.length; i++) {
+          var escaped = aggregatedWords[i].display.replace(/"/g, '""');
+          lines.push('"' + escaped + '",' + aggregatedWords[i].count);
+        }
+        var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'wordcloud-' + currentRoom + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Đã xuất tệp CSV');
+      });
+
+      // Reset Room Modal
+      els.resetRoomBtn.addEventListener('click', function () {
+        els.resetModal.classList.add('is-open');
+      });
+
+      els.cancelResetBtn.addEventListener('click', function () {
+        els.resetModal.classList.remove('is-open');
+      });
+
+      els.resetModal.addEventListener('click', function (e) {
+        if (e.target === els.resetModal) els.resetModal.classList.remove('is-open');
+      });
+
+      els.confirmResetBtn.addEventListener('click', function () {
+        els.resetModal.classList.remove('is-open');
+        if (isDemoMode) {
+          applyRawData({});
+          showToast('Đã xóa dữ liệu mẫu trong phòng ' + currentRoom);
+          return;
+        }
+        if (!roomRef) {
+          showToast('Chưa kết nối Firebase.');
+          return;
+        }
+        roomRef.remove()
+          .then(function () {
+            showToast('Đã đặt lại phòng "' + currentRoom + '"');
+          })
+          .catch(function (err) {
+            showToast('Lỗi khi đặt lại phòng: ' + (err && err.message ? err.message : String(err)));
+          });
+      });
+
+      // Demo mode buttons
+      els.demoModeBtn.addEventListener('click', startDemoMode);
+      els.addDemoWordBtn.addEventListener('click', addRandomDemoWord);
+
+      // Escape key closes modals/drawer
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          closeDrawer();
+          els.resetModal.classList.remove('is-open');
+          els.qrModal.classList.remove('is-open');
+        }
+      });
+
+      // Responsive Resize Handling
+      if (typeof window.ResizeObserver === 'function') {
+        var ro = new window.ResizeObserver(function () {
+          scheduleDraw(180);
+        });
+        ro.observe(els.canvasWrap);
+      } else {
+        window.addEventListener('resize', function () {
+          scheduleDraw(200);
+        });
+      }
+
+      // Bootstrap
+      initRoomUi();
+      connectFirebase();
+    })();
+  </script>
+</body>
+</html>

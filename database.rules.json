@@ -1,0 +1,15 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$roomId": {
+        ".read": true,
+        ".write": true,
+        "$entryId": {
+          ".validate": "(newData.isString() && newData.val().length >= 1 && newData.val().length <= 25) || (newData.hasChildren(['text']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 25 && (!newData.hasChild('createdAt') || newData.child('createdAt').isNumber()))"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Gửi Từ Khóa — Word Cloud Trực Tiếp</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success-bg: #ecfdf5;
+      --success-border: #a7f3d0;
+      --success-text: #065f46;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #991b1b;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(180deg, #eff6ff 0%, var(--bg) 42%);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page-wrap {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px max(24px, env(safe-area-inset-bottom));
+    }
+
+    .submit-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px 20px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .room-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1d4ed8;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      max-width: 100%;
+    }
+
+    .room-pill-value {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 220px;
+    }
+
+    .title {
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .feedback {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.45;
+      margin-bottom: 16px;
+      border: 1px solid transparent;
+    }
+
+    .feedback.is-visible {
+      display: block;
+    }
+
+    .feedback.is-success {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: var(--success-text);
+    }
+
+    .feedback.is-error {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .feedback.is-warning {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .field-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .char-counter {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .char-counter.is-near-limit {
+      color: #d97706;
+    }
+
+    .char-counter.is-at-limit {
+      color: #dc2626;
+    }
+
+    .word-input {
+      width: 100%;
+      min-height: 54px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 17px; /* >= 16px để tránh iOS tự zoom */
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .word-input:focus {
+      border-color: var(--primary);
+      background: #ffffff;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+    }
+
+    .word-input:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .submit-btn {
+      width: 100%;
+      min-height: 54px;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .submit-btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .section-divider {
+      margin: 22px 0 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .quick-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag-btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .tag-btn:hover:not(:disabled),
+    .tag-btn:focus-visible:not(:disabled) {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+      outline: none;
+    }
+
+    .tag-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .session-meta {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .recent-wrap {
+      margin-top: 12px;
+      display: none;
+    }
+
+    .recent-wrap.is-visible {
+      display: block;
+    }
+
+    .recent-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .recent-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .recent-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .footer-link {
+      margin-top: 16px;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .footer-link a {
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .footer-link a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-wrap">
+    <section class="submit-card" aria-label="Biểu mẫu gửi từ khóa">
+      <header class="header">
+        <div class="room-pill">
+          <span>Phòng:</span>
+          <span id="roomLabel" class="room-pill-value">default</span>
+        </div>
+        <h1 class="title">Gửi từ khóa của bạn</h1>
+        <p class="subtitle">Nhập 1 từ hoặc cụm từ ngắn (tối đa 25 ký tự) để hiển thị ngay trên màn hình trình chiếu.</p>
+      </header>
+
+      <div id="configAlert" class="feedback is-error" role="alert"></div>
+      <div id="feedbackBox" class="feedback" role="status" aria-live="polite"></div>
+
+      <form id="submitForm" novalidate autocomplete="off">
+        <div class="field-group">
+          <div class="field-label-row">
+            <label for="wordInput" class="field-label">Từ khóa</label>
+            <span id="charCounter" class="char-counter">0 / 25</span>
+          </div>
+          <input
+            id="wordInput"
+            class="word-input"
+            type="text"
+            maxlength="25"
+            placeholder="Ví dụ: Sáng tạo, Hữu ích..."
+            enterkeyhint="send"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            required
+          >
+        </div>
+
+        <button id="submitBtn" type="submit" class="submit-btn">Gửi từ khóa</button>
+      </form>
+
+      <div class="section-divider">
+        <span>Gợi ý chọn nhanh</span>
+      </div>
+      <div id="quickTags" class="quick-tags" aria-label="Các từ khóa gợi ý"></div>
+
+      <div id="recentWrap" class="recent-wrap">
+        <div class="recent-title">Bạn đã gửi trong phiên này:</div>
+        <div id="recentList" class="recent-list"></div>
+      </div>
+
+      <div class="session-meta">
+        <span id="sessionCountText">Đã gửi: 0 / 15 lượt</span>
+        <span id="connectionHint">Đang kết nối...</span>
+      </div>
+    </section>
+
+    <div class="footer-link">
+      <a id="hostScreenLink" href="index.html">Xem màn hình trình chiếu →</a>
+    </div>
+  </main>
+
+  <!-- CDN Dependencies -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <!-- App Config & Shared Helpers -->
+  <script src="firebase-config.js"></script>
+  <script src="shared.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var Shared = window.WordCloudShared;
+      var currentRoom = Shared.getRoomFromQuery();
+
+      // Guardrail constants
+      var COOLDOWN_SECONDS = 3;
+      var SESSION_WARN_AT = 10;
+      var SESSION_MAX = 15;
+      var STORAGE_COUNT_KEY = 'wc_submit_count_' + currentRoom;
+      var STORAGE_RECENT_KEY = 'wc_submit_recent_' + currentRoom;
+
+      var QUICK_TAGS = [
+        'Sáng tạo',
+        'Hữu ích',
+        'Rõ ràng',
+        'Thực tế',
+        'Thú vị',
+        'Truyền cảm hứng',
+        'Hợp tác',
+        'Cần thêm ví dụ'
+      ];
+
+      var els = {
+        roomLabel: document.getElementById('roomLabel'),
+        configAlert: document.getElementById('configAlert'),
+        feedbackBox: document.getElementById('feedbackBox'),
+        submitForm: document.getElementById('submitForm'),
+        wordInput: document.getElementById('wordInput'),
+        charCounter: document.getElementById('charCounter'),
+        submitBtn: document.getElementById('submitBtn'),
+        quickTags: document.getElementById('quickTags'),
+        recentWrap: document.getElementById('recentWrap'),
+        recentList: document.getElementById('recentList'),
+        sessionCountText: document.getElementById('sessionCountText'),
+        connectionHint: document.getElementById('connectionHint'),
+        hostScreenLink: document.getElementById('hostScreenLink')
+      };
+
+      var db = null;
+      var isReady = false;
+      var isSubmitting = false;
+      var cooldownRemaining = 0;
+      var cooldownTimer = null;
+      var sessionCount = 0;
+      var recentWords = [];
+
+      function loadSessionState() {
+        try {
+          var rawCount = parseInt(sessionStorage.getItem(STORAGE_COUNT_KEY) || '0', 10);
+          sessionCount = isNaN(rawCount) || rawCount < 0 ? 0 : rawCount;
+          var rawRecent = JSON.parse(sessionStorage.getItem(STORAGE_RECENT_KEY) || '[]');
+          recentWords = Array.isArray(rawRecent) ? rawRecent.slice(0, 15) : [];
+        } catch (_) {
+          sessionCount = 0;
+          recentWords = [];
+        }
+      }
+
+      function saveSessionState() {
+        try {
+          sessionStorage.setItem(STORAGE_COUNT_KEY, String(sessionCount));
+          sessionStorage.setItem(STORAGE_RECENT_KEY, JSON.stringify(recentWords.slice(0, 15)));
+        } catch (_) {}
+      }
+
+      function showFeedback(type, message) {
+        els.feedbackBox.className = 'feedback is-visible';
+        if (type) els.feedbackBox.classList.add('is-' + type);
+        els.feedbackBox.textContent = message;
+      }
+
+      function hideFeedback() {
+        els.feedbackBox.className = 'feedback';
+        els.feedbackBox.textContent = '';
+      }
+
+      function updateCharCounter() {
+        var len = els.wordInput.value.length;
+        els.charCounter.textContent = len + ' / ' + Shared.MAX_WORD_LENGTH;
+        els.charCounter.classList.toggle('is-near-limit', len >= 20 && len < Shared.MAX_WORD_LENGTH);
+        els.charCounter.classList.toggle('is-at-limit', len >= Shared.MAX_WORD_LENGTH);
+      }
+
+      function renderRecentWords() {
+        els.recentList.textContent = '';
+        if (recentWords.length === 0) {
+          els.recentWrap.classList.remove('is-visible');
+          return;
+        }
+        els.recentWrap.classList.add('is-visible');
+        for (var i = 0; i < recentWords.length; i++) {
+          var chip = document.createElement('span');
+          chip.className = 'recent-chip';
+          chip.textContent = recentWords[i];
+          els.recentList.appendChild(chip);
+        }
+      }
+
+      function updateSessionUi() {
+        els.sessionCountText.textContent = 'Đã gửi: ' + sessionCount + ' / ' + SESSION_MAX + ' lượt';
+        renderRecentWords();
+        syncButtonState();
+      }
+
+      function syncButtonState() {
+        if (!isReady) {
+          els.submitBtn.disabled = true;
+          els.submitBtn.textContent = 'Chưa sẵn sàng';
+          return;
+        }
+        if (sessionCount >= SESSION_MAX) {
+          els.submitBtn.disabled = true;
+          els.wordInput.disabled = true;
+          els.submitBtn.textContent = 'Đã đạt giới hạn phiên';
+          return;
+        }
+        if (isSubmitting) {
+          els.submitBtn.disabled = true;
+          els.submitBtn.textContent = 'Đang gửi...';
+          return;
+        }
+        if (cooldownRemaining > 0) {
+          els.submitBtn.disabled = true;
+          els.submitBtn.textContent = 'Đợi ' + cooldownRemaining + ' giây...';
+          return;
+        }
+        els.submitBtn.disabled = false;
+        els.submitBtn.textContent = 'Gửi từ khóa';
+      }
+
+      function startCooldown() {
+        clearInterval(cooldownTimer);
+        cooldownRemaining = COOLDOWN_SECONDS;
+        syncButtonState();
+
+        cooldownTimer = setInterval(function () {
+          cooldownRemaining--;
+          if (cooldownRemaining <= 0) {
+            clearInterval(cooldownTimer);
+            cooldownRemaining = 0;
+          }
+          syncButtonState();
+        }, 1000);
+      }
+
+      function renderQuickTags() {
+        els.quickTags.textContent = '';
+        for (var i = 0; i < QUICK_TAGS.length; i++) {
+          (function (tagText) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tag-btn';
+            btn.textContent = tagText;
+            btn.addEventListener('click', function () {
+              if (sessionCount >= SESSION_MAX) return;
+              els.wordInput.value = tagText;
+              updateCharCounter();
+              els.wordInput.focus();
+            });
+            els.quickTags.appendChild(btn);
+          })(QUICK_TAGS[i]);
+        }
+      }
+
+      function initHeaderLinks() {
+        els.roomLabel.textContent = currentRoom;
+        document.title = 'Gửi Từ Khóa — Phòng: ' + currentRoom;
+        var hostUrl = new URL('index.html', window.location.href);
+        hostUrl.search = '';
+        hostUrl.hash = '';
+        hostUrl.searchParams.set('room', currentRoom);
+        els.hostScreenLink.href = hostUrl.toString();
+      }
+
+      function connectFirebase() {
+        var init = Shared.initFirebaseDatabase();
+        if (!init.ok) {
+          isReady = false;
+          els.configAlert.textContent = init.error;
+          els.configAlert.classList.add('is-visible');
+          els.connectionHint.textContent = 'Chưa cấu hình Firebase';
+          els.wordInput.disabled = true;
+          syncButtonState();
+          return;
+        }
+
+        db = init.db;
+        isReady = true;
+        els.connectionHint.textContent = 'Sẵn sàng';
+        syncButtonState();
+
+        try {
+          db.ref('.info/connected').on('value', function (snap) {
+            els.connectionHint.textContent = snap.val() === true ? 'Đã kết nối' : 'Đang kết nối lại...';
+          });
+        } catch (_) {}
+      }
+
+      function handleSubmit(e) {
+        e.preventDefault();
+        if (!isReady || isSubmitting || cooldownRemaining > 0) return;
+
+        if (sessionCount >= SESSION_MAX) {
+          showFeedback('warning', 'Bạn đã đạt giới hạn ' + SESSION_MAX + ' lượt gửi trong phiên này.');
+          syncButtonState();
+          return;
+        }
+
+        var cleaned = Shared.cleanText(els.wordInput.value);
+        if (!cleaned) {
+          showFeedback('error', 'Vui lòng nhập ít nhất 1 từ khóa.');
+          els.wordInput.focus();
+          return;
+        }
+
+        if (cleaned.length > Shared.MAX_WORD_LENGTH) {
+          showFeedback('error', 'Từ khóa tối đa ' + Shared.MAX_WORD_LENGTH + ' ký tự.');
+          els.wordInput.focus();
+          return;
+        }
+
+        if (Shared.containsBlockedTerm(cleaned)) {
+          showFeedback('error', 'Từ khóa chứa nội dung không phù hợp. Vui lòng chọn từ khác.');
+          els.wordInput.focus();
+          return;
+        }
+
+        isSubmitting = true;
+        hideFeedback();
+        syncButtonState();
+
+        var timestamp = (window.firebase && window.firebase.database && window.firebase.database.ServerValue)
+          ? window.firebase.database.ServerValue.TIMESTAMP
+          : Date.now();
+
+        try {
+          db.ref('rooms/' + currentRoom)
+            .push({
+              text: cleaned,
+              createdAt: timestamp
+            })
+            .then(function () {
+              isSubmitting = false;
+              sessionCount++;
+              recentWords.unshift(cleaned);
+              saveSessionState();
+
+              els.wordInput.value = '';
+              updateCharCounter();
+              updateSessionUi();
+
+              if (sessionCount >= SESSION_MAX) {
+                showFeedback('warning', 'Đã gửi "' + cleaned + '"! Bạn đã đạt giới hạn ' + SESSION_MAX + ' lượt trong phiên này.');
+              } else if (sessionCount >= SESSION_WARN_AT) {
+                showFeedback(
+                  'warning',
+                  'Đã gửi "' + cleaned + '"! Lưu ý: bạn đã dùng ' + sessionCount + '/' + SESSION_MAX + ' lượt gửi.'
+                );
+                startCooldown();
+              } else {
+                showFeedback('success', 'Đã gửi "' + cleaned + '" thành công!');
+                startCooldown();
+              }
+            })
+            .catch(function (err) {
+              isSubmitting = false;
+              syncButtonState();
+              showFeedback(
+                'error',
+                'Không thể gửi từ khóa: ' + (err && err.message ? err.message : 'Vui lòng thử lại.')
+              );
+            });
+        } catch (err) {
+          isSubmitting = false;
+          syncButtonState();
+          showFeedback('error', 'Lỗi gửi dữ liệu: ' + (err && err.message ? err.message : String(err)));
+        }
+      }
+
+      els.wordInput.addEventListener('input', updateCharCounter);
+      els.submitForm.addEventListener('submit', handleSubmit);
+
+      // Bootstrap
+      loadSessionState();
+      initHeaderLinks();
+      renderQuickTags();
+      updateCharCounter();
+      updateSessionUi();
+      connectFirebase();
+    })();
+  </script>
+</body>
+</html>
