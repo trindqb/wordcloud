@@ -8,11 +8,12 @@
  * việc phân quyền đọc/ghi được bảo vệ bằng Firebase Realtime Database Rules (database.rules.json).
  */
 window.FIREBASE_CONFIG = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyCRYlP5nQVUjIwVf5iyntRsubntw7UL4lw",
+  authDomain: "wordcloud-gdu.firebaseapp.com",
+  databaseURL: "https://wordcloud-gdu-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "wordcloud-gdu",
+  storageBucket: "wordcloud-gdu.firebasestorage.app",
+  messagingSenderId: "260078117860",
+  appId: "1:260078117860:web:52248400925efe65cfddf1",
+  measurementId: "G-609P990NM2"
 };
