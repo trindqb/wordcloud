@@ -15,14 +15,25 @@
 
 ---
 
-## 1. Tạo Firebase Realtime Database
+## 1. Cấu hình Firebase (Realtime Database + Authentication)
 
-1. Truy cập [Firebase Console](https://console.firebase.google.com/) và tạo dự án mới (hoặc chọn dự án có sẵn).
-2. Vào **Build → Realtime Database → Create Database**:
-   - Chọn khu vực gần nhất (ví dụ: `asia-southeast1` - Singapore).
-   - Chọn **Start in test mode** để bắt đầu nhanh.
-3. Trong tab **Rules** của Realtime Database, dán nội dung từ tệp `database.rules.json` và bấm **Publish**.
-4. Vào **Project Settings (biểu tượng bánh răng) → General → Your apps → Add app → Web (`</>`)** để tạo Web App và sao chép đối tượng `firebaseConfig`.
+1. Truy cập [Firebase Console](https://console.firebase.google.com/) và mở dự án của bạn (`wordcloud-gdu`).
+2. **Bật Realtime Database:**
+   - Vào **Build → Realtime Database → Create Database** (chọn khu vực gần nhất, ví dụ `asia-southeast1`).
+3. **Bật Authentication (chống spam & phân quyền Host):**
+   - Vào **Build → Authentication → Get started → Sign-in method**.
+   - Bật **Anonymous** (để người tham gia quét QR gửi ngay không cần đăng nhập, nhưng vẫn có `uid` riêng để Firebase giới hạn tốc độ gửi).
+   - Bật **Google** (để Host đăng nhập quản trị: Khóa/Mở phòng, Xóa từ kiểm duyệt, Đặt lại phòng).
+   - Vào **Authentication → Settings → Authorized domains** và đảm bảo đã thêm domain GitHub Pages của bạn (ví dụ `trindqb.github.io`).
+4. **Dán Security Rules (`database.rules.json`):**
+   - Mở tệp `database.rules.json`, thay `YOUR_HOST_EMAIL@gmail.com` bằng email Google của bạn (3 chỗ).
+   - Dán toàn bộ nội dung vào **Realtime Database → Rules** và bấm **Publish**.
+
+### Cơ chế chống spam & chống phá trong Rules
+- **Chỉ cho thêm mới (`!data.exists()`):** Người tham gia không thể sửa/xóa từ khóa của người khác hoặc xóa phòng.
+- **Rate-limit phía server (3 giây/lần):** Mỗi `auth.uid` phải xin ticket trên `rateLimits/<uid>` trước khi ghi 1 từ khóa duy nhất, không thể lách bằng script F12.
+- **Nút Khóa/Mở phòng chỉ dành cho Host:** Khi Host bấm **Khóa phòng** trên `index.html`, Firebase chặn mọi lượt ghi mới và khóa luôn form trên điện thoại người tham gia.
+- **Không liệt kê được danh sách phòng:** Nhánh `rooms` tắt `.read` ở cấp gốc, người ngoài chỉ đọc được khi biết đúng mã phòng.
 
 ## 2. Dán cấu hình Firebase
 

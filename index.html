@@ -734,6 +734,10 @@
           <span class="status-dot"></span>
           <span id="statusText">Đang khởi tạo...</span>
         </span>
+        <span id="roomLockPill" class="status-pill is-live" role="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="roomLockText">Đang mở nhận từ</span>
+        </span>
       </div>
 
       <div class="controls-group">
@@ -743,6 +747,8 @@
           <button type="submit" class="btn btn-sm btn-primary">Chuyển</button>
         </form>
 
+        <button id="hostAuthBtn" type="button" class="btn">Đăng nhập Host</button>
+        <button id="lockRoomBtn" type="button" class="btn">Khóa phòng</button>
         <button id="toggleSidebarBtn" type="button" class="btn" title="Ẩn hoặc hiện bảng QR">Ẩn QR</button>
         <button id="pauseBtn" type="button" class="btn">Tạm dừng</button>
         <button id="moderationBtn" type="button" class="btn">Kiểm duyệt</button>
@@ -865,6 +871,7 @@
 
   <!-- CDN Dependencies -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/wordcloud2.js/1.2.2/wordcloud2.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -885,6 +892,10 @@
       var els = {
         statusPill: document.getElementById('statusPill'),
         statusText: document.getElementById('statusText'),
+        roomLockPill: document.getElementById('roomLockPill'),
+        roomLockText: document.getElementById('roomLockText'),
+        hostAuthBtn: document.getElementById('hostAuthBtn'),
+        lockRoomBtn: document.getElementById('lockRoomBtn'),
         roomSwitchForm: document.getElementById('roomSwitchForm'),
         roomInput: document.getElementById('roomInput'),
         activeRoomLabel: document.getElementById('activeRoomLabel'),
@@ -931,7 +942,11 @@
 
       // App State
       var db = null;
-      var roomRef = null;
+      var auth = null;
+      var currentUser = null;
+      var entriesRef = null;
+      var metaRef = null;
+      var isRoomOpen = true;
       var isPaused = false;
       var isDemoMode = false;
       var isDarkTheme = false;
@@ -1179,6 +1194,36 @@
         }
       }
 
+      function isSignedInHost() {
+        return Boolean(currentUser && !currentUser.isAnonymous);
+      }
+
+      function updateHostUi() {
+        if (isSignedInHost()) {
+          var label = currentUser.email || 'Host';
+          els.hostAuthBtn.textContent = 'Đăng xuất (' + label + ')';
+          els.hostAuthBtn.classList.remove('btn-primary');
+        } else {
+          els.hostAuthBtn.textContent = 'Đăng nhập Host';
+          els.hostAuthBtn.classList.add('btn-primary');
+        }
+      }
+
+      function updateRoomLockUi() {
+        els.roomLockPill.className = 'status-pill ' + (isRoomOpen ? 'is-live' : 'is-paused');
+        els.roomLockText.textContent = isRoomOpen ? 'Đang mở nhận từ' : 'Đã khóa phòng';
+        els.lockRoomBtn.textContent = isRoomOpen ? 'Khóa phòng' : 'Mở phòng';
+      }
+
+      function handleAdminError(err, fallbackMsg) {
+        var msg = err && err.message ? err.message : '';
+        if (msg.indexOf('PERMISSION_DENIED') !== -1 || (err && err.code === 'PERMISSION_DENIED')) {
+          showToast('Tài khoản này chưa có quyền Host trong database.rules.json.');
+        } else {
+          showToast(fallbackMsg + (msg ? ': ' + msg : ''));
+        }
+      }
+
       function deleteWordGroup(wordItem) {
         if (isDemoMode) {
           for (var i = 0; i < wordItem.entryKeys.length; i++) {
@@ -1189,8 +1234,13 @@
           return;
         }
 
-        if (!roomRef) {
+        if (!entriesRef) {
           showToast('Chưa kết nối Firebase.');
+          return;
+        }
+
+        if (!isSignedInHost()) {
+          showToast('Vui lòng bấm "Đăng nhập Host" để xóa từ khóa.');
           return;
         }
 
@@ -1199,12 +1249,12 @@
           updates[wordItem.entryKeys[j]] = null;
         }
 
-        roomRef.update(updates)
+        entriesRef.update(updates)
           .then(function () {
             showToast('Đã xóa "' + wordItem.display + '"');
           })
           .catch(function (err) {
-            showToast('Không thể xóa: ' + (err && err.message ? err.message : 'Lỗi không xác định'));
+            handleAdminError(err, 'Không thể xóa từ khóa');
           });
       }
 
@@ -1367,7 +1417,15 @@
         }
 
         db = init.db;
+        auth = init.auth;
         setStatus('', 'Đang kết nối...');
+
+        if (auth) {
+          auth.onAuthStateChanged(function (user) {
+            currentUser = user;
+            updateHostUi();
+          });
+        }
 
         try {
           // Theo dõi trạng thái kết nối thực tế với Firebase
@@ -1380,8 +1438,15 @@
             }
           });
 
-          roomRef = db.ref('rooms/' + currentRoom);
-          roomRef.on(
+          metaRef = db.ref('rooms/' + currentRoom + '/meta');
+          metaRef.on('value', function (snapshot) {
+            var meta = snapshot.val();
+            isRoomOpen = !(meta && meta.isOpen === false);
+            updateRoomLockUi();
+          });
+
+          entriesRef = db.ref('rooms/' + currentRoom + '/entries');
+          entriesRef.on(
             'value',
             function (snapshot) {
               hideBanner();
@@ -1544,6 +1609,71 @@
         if (e.target === els.resetModal) els.resetModal.classList.remove('is-open');
       });
 
+      els.hostAuthBtn.addEventListener('click', function () {
+        if (!auth) {
+          showToast('Chưa khởi tạo Firebase Auth.');
+          return;
+        }
+        if (isSignedInHost()) {
+          auth.signOut()
+            .then(function () {
+              showToast('Đã đăng xuất tài khoản Host.');
+            })
+            .catch(function (err) {
+              showToast('Lỗi đăng xuất: ' + (err && err.message ? err.message : String(err)));
+            });
+          return;
+        }
+        Shared.signInHostWithGoogle(auth)
+          .then(function (cred) {
+            var email = cred && cred.user && cred.user.email ? cred.user.email : 'Host';
+            showToast('Đã đăng nhập Host: ' + email);
+          })
+          .catch(function (err) {
+            var code = err && err.code ? err.code : '';
+            if (code === 'auth/popup-closed-by-user') return;
+            if (code === 'auth/operation-not-allowed') {
+              showToast('Chưa bật Google Sign-In trong Firebase Console → Authentication.');
+            } else if (code === 'auth/unauthorized-domain') {
+              showToast('Domain hiện tại chưa được thêm vào Authorized domains trong Firebase Auth.');
+            } else {
+              showToast('Lỗi đăng nhập Host: ' + (err && err.message ? err.message : String(err)));
+            }
+          });
+      });
+
+      els.lockRoomBtn.addEventListener('click', function () {
+        if (isDemoMode) {
+          isRoomOpen = !isRoomOpen;
+          updateRoomLockUi();
+          showToast(isRoomOpen ? 'Đã mở phòng (Demo)' : 'Đã khóa phòng (Demo)');
+          return;
+        }
+        if (!metaRef) {
+          showToast('Chưa kết nối Firebase.');
+          return;
+        }
+        if (!isSignedInHost()) {
+          showToast('Vui lòng bấm "Đăng nhập Host" để khóa hoặc mở phòng.');
+          return;
+        }
+        var nextOpen = !isRoomOpen;
+        var ts = (window.firebase && window.firebase.database && window.firebase.database.ServerValue)
+          ? window.firebase.database.ServerValue.TIMESTAMP
+          : Date.now();
+        metaRef.set({
+          isOpen: nextOpen,
+          updatedAt: ts,
+          updatedBy: currentUser.uid
+        })
+          .then(function () {
+            showToast(nextOpen ? 'Đã mở phòng nhận từ khóa.' : 'Đã khóa phòng — ngừng nhận từ khóa mới.');
+          })
+          .catch(function (err) {
+            handleAdminError(err, 'Không thể đổi trạng thái phòng');
+          });
+      });
+
       els.confirmResetBtn.addEventListener('click', function () {
         els.resetModal.classList.remove('is-open');
         if (isDemoMode) {
@@ -1551,16 +1681,20 @@
           showToast('Đã xóa dữ liệu mẫu trong phòng ' + currentRoom);
           return;
         }
-        if (!roomRef) {
+        if (!entriesRef) {
           showToast('Chưa kết nối Firebase.');
           return;
         }
-        roomRef.remove()
+        if (!isSignedInHost()) {
+          showToast('Vui lòng bấm "Đăng nhập Host" để đặt lại phòng.');
+          return;
+        }
+        entriesRef.remove()
           .then(function () {
             showToast('Đã đặt lại phòng "' + currentRoom + '"');
           })
           .catch(function (err) {
-            showToast('Lỗi khi đặt lại phòng: ' + (err && err.message ? err.message : String(err)));
+            handleAdminError(err, 'Lỗi khi đặt lại phòng');
           });
       });
 
@@ -1591,6 +1725,8 @@
 
       // Bootstrap
       initRoomUi();
+      updateHostUi();
+      updateRoomLockUi();
       connectFirebase();
     })();
   </script>

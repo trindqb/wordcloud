@@ -138,8 +138,8 @@
   }
 
   /**
-   * Khởi tạo Firebase Realtime Database an toàn trong try/catch.
-   * Trả về { ok: boolean, db: Object|null, error: string|null, isPlaceholder: boolean }.
+   * Khởi tạo Firebase Realtime Database & Auth an toàn trong try/catch.
+   * Trả về { ok: boolean, db: Object|null, auth: Object|null, error: string|null, isPlaceholder: boolean }.
    */
   function initFirebaseDatabase() {
     var config = global.FIREBASE_CONFIG;
@@ -147,6 +147,7 @@
       return {
         ok: false,
         db: null,
+        auth: null,
         isPlaceholder: true,
         error: 'Chưa cấu hình Firebase Realtime Database. Vui lòng cập nhật tệp firebase-config.js.'
       };
@@ -156,6 +157,7 @@
       return {
         ok: false,
         db: null,
+        auth: null,
         isPlaceholder: false,
         error: 'Không thể tải Firebase SDK. Vui lòng kiểm tra kết nối mạng.'
       };
@@ -166,9 +168,11 @@
         global.firebase.initializeApp(config);
       }
       var db = global.firebase.database();
+      var auth = typeof global.firebase.auth === 'function' ? global.firebase.auth() : null;
       return {
         ok: true,
         db: db,
+        auth: auth,
         isPlaceholder: false,
         error: null
       };
@@ -176,10 +180,61 @@
       return {
         ok: false,
         db: null,
+        auth: null,
         isPlaceholder: false,
         error: 'Lỗi khởi tạo Firebase: ' + (err && err.message ? err.message : String(err))
       };
     }
+  }
+
+  /**
+   * Đảm bảo người tham gia đã có phiên đăng nhập ẩn danh (Anonymous Auth)
+   * để Firebase Rules có thể định danh `auth.uid` và giới hạn tần suất (rate-limit).
+   */
+  function ensureAnonymousAuth(auth) {
+    if (!auth) {
+      return Promise.reject(new Error('Không tìm thấy Firebase Auth SDK.'));
+    }
+    if (auth.currentUser) {
+      return Promise.resolve(auth.currentUser);
+    }
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var unsubscribe = auth.onAuthStateChanged(function (user) {
+        if (settled) return;
+        if (user) {
+          settled = true;
+          unsubscribe();
+          resolve(user);
+        } else {
+          auth.signInAnonymously()
+            .then(function (cred) {
+              if (settled) return;
+              settled = true;
+              unsubscribe();
+              resolve(cred.user);
+            })
+            .catch(function (err) {
+              if (settled) return;
+              settled = true;
+              unsubscribe();
+              reject(err);
+            });
+        }
+      });
+    });
+  }
+
+  /**
+   * Đăng nhập Host bằng tài khoản Google (popup).
+   */
+  function signInHostWithGoogle(auth) {
+    if (!auth || !global.firebase || !global.firebase.auth || !global.firebase.auth.GoogleAuthProvider) {
+      return Promise.reject(new Error('Không thể tải Google Auth Provider.'));
+    }
+    var provider = new global.firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return auth.signInWithPopup(provider);
   }
 
   /**
@@ -208,6 +263,8 @@
     containsBlockedTerm: containsBlockedTerm,
     isFirebaseConfigured: isFirebaseConfigured,
     initFirebaseDatabase: initFirebaseDatabase,
+    ensureAnonymousAuth: ensureAnonymousAuth,
+    signInHostWithGoogle: signInHostWithGoogle,
     extractEntryText: extractEntryText
   };
 })(window);

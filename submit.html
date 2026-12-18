@@ -385,6 +385,7 @@
 
   <!-- CDN Dependencies -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
   <!-- App Config & Shared Helpers -->
@@ -433,6 +434,9 @@
       };
 
       var db = null;
+      var auth = null;
+      var currentUid = null;
+      var isRoomOpen = true;
       var isReady = false;
       var isSubmitting = false;
       var cooldownRemaining = 0;
@@ -501,7 +505,13 @@
       function syncButtonState() {
         if (!isReady) {
           els.submitBtn.disabled = true;
-          els.submitBtn.textContent = 'Chưa sẵn sàng';
+          els.submitBtn.textContent = 'Đang xác thực...';
+          return;
+        }
+        if (!isRoomOpen) {
+          els.submitBtn.disabled = true;
+          els.wordInput.disabled = true;
+          els.submitBtn.textContent = 'Phòng đã khóa';
           return;
         }
         if (sessionCount >= SESSION_MAX) {
@@ -510,6 +520,7 @@
           els.submitBtn.textContent = 'Đã đạt giới hạn phiên';
           return;
         }
+        els.wordInput.disabled = false;
         if (isSubmitting) {
           els.submitBtn.disabled = true;
           els.submitBtn.textContent = 'Đang gửi...';
@@ -581,20 +592,50 @@
         }
 
         db = init.db;
-        isReady = true;
-        els.connectionHint.textContent = 'Sẵn sàng';
+        auth = init.auth;
+        els.connectionHint.textContent = 'Đang xác thực...';
         syncButtonState();
 
-        try {
-          db.ref('.info/connected').on('value', function (snap) {
-            els.connectionHint.textContent = snap.val() === true ? 'Đã kết nối' : 'Đang kết nối lại...';
+        Shared.ensureAnonymousAuth(auth)
+          .then(function (user) {
+            currentUid = user.uid;
+            isReady = true;
+            els.connectionHint.textContent = 'Đã kết nối';
+            syncButtonState();
+
+            try {
+              db.ref('.info/connected').on('value', function (snap) {
+                els.connectionHint.textContent = snap.val() === true ? 'Đã kết nối' : 'Đang kết nối lại...';
+              });
+
+              db.ref('rooms/' + currentRoom + '/meta/isOpen').on('value', function (snap) {
+                isRoomOpen = snap.val() !== false;
+                if (!isRoomOpen) {
+                  showFeedback('warning', 'Phòng hiện đang khóa nhận từ khóa. Vui lòng đợi người dẫn mở lại.');
+                } else if (els.feedbackBox.textContent.indexOf('khóa nhận từ khóa') !== -1) {
+                  hideFeedback();
+                }
+                syncButtonState();
+              });
+            } catch (_) {}
+          })
+          .catch(function (err) {
+            isReady = false;
+            var code = err && err.code ? err.code : '';
+            var message = code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation'
+              ? 'Chưa bật Anonymous Authentication trong Firebase Console → Authentication → Sign-in method.'
+              : 'Lỗi xác thực Firebase: ' + (err && err.message ? err.message : String(err));
+            els.configAlert.textContent = message;
+            els.configAlert.classList.add('is-visible');
+            els.connectionHint.textContent = 'Lỗi xác thực';
+            els.wordInput.disabled = true;
+            syncButtonState();
           });
-        } catch (_) {}
       }
 
       function handleSubmit(e) {
         e.preventDefault();
-        if (!isReady || isSubmitting || cooldownRemaining > 0) return;
+        if (!isReady || !currentUid || !isRoomOpen || isSubmitting || cooldownRemaining > 0) return;
 
         if (sessionCount >= SESSION_MAX) {
           showFeedback('warning', 'Bạn đã đạt giới hạn ' + SESSION_MAX + ' lượt gửi trong phiên này.');
@@ -625,15 +666,26 @@
         hideFeedback();
         syncButtonState();
 
-        var timestamp = (window.firebase && window.firebase.database && window.firebase.database.ServerValue)
-          ? window.firebase.database.ServerValue.TIMESTAMP
-          : Date.now();
+        var timestamp = window.firebase.database.ServerValue.TIMESTAMP;
 
         try {
-          db.ref('rooms/' + currentRoom)
-            .push({
-              text: cleaned,
-              createdAt: timestamp
+          var entriesRef = db.ref('rooms/' + currentRoom + '/entries');
+          var newEntryRef = entriesRef.push();
+          var newEntryId = newEntryRef.key;
+
+          // Bước 1: Xin ticket giới hạn tần suất phía server (tối thiểu 3 giây/lần cho mỗi uid)
+          db.ref('rateLimits/' + currentUid)
+            .set({
+              at: timestamp,
+              entryId: newEntryId
+            })
+            .then(function () {
+              // Bước 2: Ghi từ khóa mới gắn với đúng ticket vừa được cấp
+              return newEntryRef.set({
+                text: cleaned,
+                createdAt: timestamp,
+                uid: currentUid
+              });
             })
             .then(function () {
               isSubmitting = false;
@@ -661,10 +713,21 @@
             .catch(function (err) {
               isSubmitting = false;
               syncButtonState();
-              showFeedback(
-                'error',
-                'Không thể gửi từ khóa: ' + (err && err.message ? err.message : 'Vui lòng thử lại.')
-              );
+              var msg = err && err.message ? err.message : '';
+              if (msg.indexOf('PERMISSION_DENIED') !== -1 || (err && err.code === 'PERMISSION_DENIED')) {
+                showFeedback(
+                  'warning',
+                  !isRoomOpen
+                    ? 'Phòng đã khóa nhận từ khóa.'
+                    : 'Bạn gửi quá nhanh hoặc phòng đã bị khóa. Vui lòng đợi 3 giây rồi thử lại.'
+                );
+                startCooldown();
+              } else {
+                showFeedback(
+                  'error',
+                  'Không thể gửi từ khóa: ' + (msg || 'Vui lòng thử lại.')
+                );
+              }
             });
         } catch (err) {
           isSubmitting = false;

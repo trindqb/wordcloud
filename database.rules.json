@@ -2,12 +2,31 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "admins": {
+      ".read": false,
+      ".write": false
+    },
+    "rateLimits": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && (!data.exists() || (now - data.child('at').val()) >= 3000)",
+        ".validate": "newData.hasChildren(['at', 'entryId']) && newData.child('at').val() == now && newData.child('entryId').isString() && newData.child('entryId').val().length >= 8 && newData.child('entryId').val().length <= 64"
+      }
+    },
     "rooms": {
       "$roomId": {
-        ".read": true,
-        ".write": true,
-        "$entryId": {
-          ".validate": "(newData.isString() && newData.val().length >= 1 && newData.val().length <= 25) || (newData.hasChildren(['text']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 25 && (!newData.hasChild('createdAt') || newData.child('createdAt').isNumber()))"
+        "meta": {
+          ".read": true,
+          ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.token.email_verified === true && auth.token.email === 'YOUR_HOST_EMAIL@gmail.com'))",
+          ".validate": "newData.hasChildren(['isOpen']) && newData.child('isOpen').isBoolean()"
+        },
+        "entries": {
+          ".read": true,
+          ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.token.email_verified === true && auth.token.email === 'YOUR_HOST_EMAIL@gmail.com'))",
+          "$entryId": {
+            ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.token.email_verified === true && auth.token.email === 'YOUR_HOST_EMAIL@gmail.com') || (!data.exists() && newData.exists() && (!root.child('rooms/' + $roomId + '/meta/isOpen').exists() || root.child('rooms/' + $roomId + '/meta/isOpen').val() === true) && root.child('rateLimits/' + auth.uid + '/entryId').val() == $entryId && (now - root.child('rateLimits/' + auth.uid + '/at').val()) <= 15000))",
+            ".validate": "newData.hasChildren(['text', 'createdAt', 'uid']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 25 && newData.child('createdAt').val() == now && newData.child('uid').val() == auth.uid"
+          }
         }
       }
     }
