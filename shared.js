@@ -8,6 +8,7 @@
   var DEFAULT_ROOM = 'default';
   var MAX_ROOM_LENGTH = 40;
   var MAX_WORD_LENGTH = 25;
+  var HOST_EMAILS = ['manhcuong018@gmail.com'];
 
   /**
    * Danh sách từ khóa cần chặn ở phía client (dễ dàng mở rộng).
@@ -226,6 +227,15 @@
   }
 
   /**
+   * Kiểm tra tài khoản đang đăng nhập có thuộc danh sách Host được cấp quyền hay không.
+   */
+  function isAuthorizedHost(user) {
+    if (!user || user.isAnonymous || !user.email) return false;
+    var email = String(user.email).trim().toLowerCase();
+    return HOST_EMAILS.indexOf(email) !== -1;
+  }
+
+  /**
    * Đăng nhập Host bằng tài khoản Google (popup).
    */
   function signInHostWithGoogle(auth) {
@@ -253,6 +263,7 @@
     DEFAULT_ROOM: DEFAULT_ROOM,
     MAX_ROOM_LENGTH: MAX_ROOM_LENGTH,
     MAX_WORD_LENGTH: MAX_WORD_LENGTH,
+    HOST_EMAILS: HOST_EMAILS,
     PROFANITY_BLOCKLIST: PROFANITY_BLOCKLIST,
     sanitizeRoomId: sanitizeRoomId,
     getRoomFromQuery: getRoomFromQuery,
@@ -264,6 +275,7 @@
     isFirebaseConfigured: isFirebaseConfigured,
     initFirebaseDatabase: initFirebaseDatabase,
     ensureAnonymousAuth: ensureAnonymousAuth,
+    isAuthorizedHost: isAuthorizedHost,
     signInHostWithGoogle: signInHostWithGoogle,
     extractEntryText: extractEntryText
   };

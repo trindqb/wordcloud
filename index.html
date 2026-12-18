@@ -239,6 +239,14 @@
       border-color: var(--danger-hover);
     }
 
+    .host-only {
+      display: none !important;
+    }
+
+    body.is-host .host-only {
+      display: inline-flex !important;
+    }
+
     /* Main Workspace */
     .workspace {
       flex: 1;
@@ -748,13 +756,13 @@
         </form>
 
         <button id="hostAuthBtn" type="button" class="btn">Đăng nhập Host</button>
-        <button id="lockRoomBtn" type="button" class="btn">Khóa phòng</button>
+        <button id="lockRoomBtn" type="button" class="btn host-only">Khóa phòng</button>
         <button id="toggleSidebarBtn" type="button" class="btn" title="Ẩn hoặc hiện bảng QR">Ẩn QR</button>
         <button id="pauseBtn" type="button" class="btn">Tạm dừng</button>
-        <button id="moderationBtn" type="button" class="btn">Kiểm duyệt</button>
+        <button id="moderationBtn" type="button" class="btn host-only">Kiểm duyệt</button>
         <button id="downloadPngBtn" type="button" class="btn">Tải PNG</button>
         <button id="themeToggleBtn" type="button" class="btn">Nền tối</button>
-        <button id="resetRoomBtn" type="button" class="btn btn-danger">Đặt lại phòng</button>
+        <button id="resetRoomBtn" type="button" class="btn btn-danger host-only">Đặt lại phòng</button>
       </div>
     </header>
 
@@ -1195,17 +1203,23 @@
       }
 
       function isSignedInHost() {
-        return Boolean(currentUser && !currentUser.isAnonymous);
+        return Shared.isAuthorizedHost(currentUser);
       }
 
       function updateHostUi() {
-        if (isSignedInHost()) {
+        var hostOk = isSignedInHost();
+        document.body.classList.toggle('is-host', hostOk || isDemoMode);
+        if (hostOk) {
           var label = currentUser.email || 'Host';
           els.hostAuthBtn.textContent = 'Đăng xuất (' + label + ')';
           els.hostAuthBtn.classList.remove('btn-primary');
         } else {
           els.hostAuthBtn.textContent = 'Đăng nhập Host';
           els.hostAuthBtn.classList.add('btn-primary');
+          if (!isDemoMode) {
+            closeDrawer();
+            els.resetModal.classList.remove('is-open');
+          }
         }
       }
 
@@ -1381,6 +1395,7 @@
 
       function startDemoMode() {
         isDemoMode = true;
+        updateHostUi();
         setStatus('demo', 'Chế độ thử nghiệm');
         showBanner('Đang chạy dữ liệu mẫu cục bộ (chưa kết nối Firebase). Bạn có thể bấm "+ Thêm từ mẫu" để xem thử.', false, false);
 
@@ -1422,6 +1437,14 @@
 
         if (auth) {
           auth.onAuthStateChanged(function (user) {
+            if (user && !user.isAnonymous && !Shared.isAuthorizedHost(user)) {
+              var deniedEmail = user.email || 'tài khoản này';
+              currentUser = null;
+              updateHostUi();
+              auth.signOut().catch(function () {});
+              showToast('Tài khoản ' + deniedEmail + ' không có quyền quản trị.');
+              return;
+            }
             currentUser = user;
             updateHostUi();
           });
@@ -1559,6 +1582,10 @@
 
       // Moderation Drawer
       function openDrawer() {
+        if (!isSignedInHost() && !isDemoMode) {
+          showToast('Chỉ tài khoản quản trị mới có quyền kiểm duyệt.');
+          return;
+        }
         els.drawerBackdrop.classList.add('is-open');
         els.moderationDrawer.classList.add('is-open');
         renderModerationList();
@@ -1598,6 +1625,10 @@
 
       // Reset Room Modal
       els.resetRoomBtn.addEventListener('click', function () {
+        if (!isSignedInHost() && !isDemoMode) {
+          showToast('Chỉ tài khoản quản trị mới có quyền đặt lại phòng.');
+          return;
+        }
         els.resetModal.classList.add('is-open');
       });
 
@@ -1626,8 +1657,14 @@
         }
         Shared.signInHostWithGoogle(auth)
           .then(function (cred) {
-            var email = cred && cred.user && cred.user.email ? cred.user.email : 'Host';
-            showToast('Đã đăng nhập Host: ' + email);
+            var user = cred && cred.user ? cred.user : null;
+            if (!Shared.isAuthorizedHost(user)) {
+              var deniedEmail = user && user.email ? user.email : 'này';
+              auth.signOut().catch(function () {});
+              showToast('Tài khoản ' + deniedEmail + ' không có quyền quản trị.');
+              return;
+            }
+            showToast('Đã đăng nhập Host: ' + user.email);
           })
           .catch(function (err) {
             var code = err && err.code ? err.code : '';
