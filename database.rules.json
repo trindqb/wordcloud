@@ -17,14 +17,14 @@
       "$roomId": {
         "meta": {
           ".read": true,
-          ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.token.email_verified === true && auth.token.email === 'YOUR_HOST_EMAIL@gmail.com'))",
+          ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.token.email_verified === true && auth.token.email === 'manhcuong018@gmail.com'))",
           ".validate": "newData.hasChildren(['isOpen']) && newData.child('isOpen').isBoolean()"
         },
         "entries": {
           ".read": true,
-          ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.token.email_verified === true && auth.token.email === 'YOUR_HOST_EMAIL@gmail.com'))",
+          ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.token.email_verified === true && auth.token.email === 'manhcuong018@gmail.com'))",
           "$entryId": {
-            ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.token.email_verified === true && auth.token.email === 'YOUR_HOST_EMAIL@gmail.com') || (!data.exists() && newData.exists() && (!root.child('rooms/' + $roomId + '/meta/isOpen').exists() || root.child('rooms/' + $roomId + '/meta/isOpen').val() === true) && root.child('rateLimits/' + auth.uid + '/entryId').val() == $entryId && (now - root.child('rateLimits/' + auth.uid + '/at').val()) <= 15000))",
+            ".write": "auth != null && (root.child('admins/' + auth.uid).val() === true || (auth.token.email_verified === true && auth.token.email === 'manhcuong018@gmail.com') || (!data.exists() && newData.exists() && (!root.child('rooms/' + $roomId + '/meta/isOpen').exists() || root.child('rooms/' + $roomId + '/meta/isOpen').val() === true) && root.child('rateLimits/' + auth.uid + '/entryId').val() == $entryId && (now - root.child('rateLimits/' + auth.uid + '/at').val()) <= 15000))",
             ".validate": "newData.hasChildren(['text', 'createdAt', 'uid']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 25 && newData.child('createdAt').val() == now && newData.child('uid').val() == auth.uid"
           }
         }
